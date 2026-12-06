@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Screen Life Balance Tracker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Tracks active supported websites locally and reminds you to take screen breaks.",
   "permissions": [
     "tabs",
     "storage",
     "alarms",
     "notifications",
-    "idle"
+    "idle",
+    "scripting"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
