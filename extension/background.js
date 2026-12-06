@@ -1,7 +1,7 @@
 // Persist the previous sample: MV3 service workers can stop between alarms.
 const HOSTS={"youtube.com":"YouTube","instagram.com":"Instagram","tiktok.com":"TikTok"};
 const today=()=>new Date().toLocaleDateString("en-CA");
-const icon=chrome.runtime.getURL("icon.png");
+const icon=chrome.runtime.getURL("icon.svg");
 async function sample(){
  const now=Date.now(),day=today();
  const d=await chrome.storage.local.get(["day","usage","limit","alerted","sampleAt","sampleApp"]);
