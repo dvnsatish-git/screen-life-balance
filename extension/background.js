@@ -13,14 +13,42 @@ async function showBuddy(){
   let audio=null,interval=null,timeout=null;
   function stopRing(){if(interval)clearInterval(interval);if(timeout)clearTimeout(timeout);interval=null;timeout=null;try{audio?.close()}catch(e){}audio=null;}
   window.__slbStopRing=stopRing;
-  async function startRing(){stopRing();try{audio=new (window.AudioContext||window.webkitAudioContext)();await audio.resume();const beep=()=>{if(!audio||audio.state!=="running")return;const osc=audio.createOscillator(),gain=audio.createGain();osc.type="sine";osc.frequency.value=880;gain.gain.setValueAtTime(0.0001,audio.currentTime);gain.gain.exponentialRampToValueAtTime(0.22,audio.currentTime+0.03);gain.gain.exponentialRampToValueAtTime(0.0001,audio.currentTime+0.3);osc.connect(gain).connect(audio.destination);osc.start();osc.stop(audio.currentTime+0.32)};beep();interval=setInterval(beep,800);timeout=setTimeout(stopRing,ringSeconds*1000);return audio.state==="running"}catch(e){console.warn("SLB sound blocked",e);return false}}
+  async function startRing(){
+   stopRing();
+   try{
+    audio=new (window.AudioContext||window.webkitAudioContext)();
+    await audio.resume();
+    const bark=()=>{
+     if(!audio||audio.state!=="running")return;
+     const t=audio.currentTime;
+     // Two short, raspy, low-pitched bursts approximate a dog's "woof woof".
+     for(const [offset,duration] of [[0,0.18],[0.24,0.23]]){
+      const n=Math.floor(audio.sampleRate*duration);
+      const buffer=audio.createBuffer(1,n,audio.sampleRate);
+      const data=buffer.getChannelData(0);
+      for(let i=0;i<n;i++)data[i]=(Math.random()*2-1);
+      const noise=audio.createBufferSource();noise.buffer=buffer;
+      const filter=audio.createBiquadFilter();filter.type="bandpass";filter.frequency.setValueAtTime(500,t+offset);filter.frequency.exponentialRampToValueAtTime(210,t+offset+duration);filter.Q.value=0.8;
+      const gain=audio.createGain();gain.gain.setValueAtTime(0.0001,t+offset);gain.gain.exponentialRampToValueAtTime(0.45,t+offset+0.025);gain.gain.exponentialRampToValueAtTime(0.0001,t+offset+duration);
+      noise.connect(filter).connect(gain).connect(audio.destination);
+      noise.start(t+offset);noise.stop(t+offset+duration);
+      const osc=audio.createOscillator(),og=audio.createGain();
+      osc.type="sawtooth";osc.frequency.setValueAtTime(155,t+offset);osc.frequency.exponentialRampToValueAtTime(85,t+offset+duration);
+      og.gain.setValueAtTime(0.0001,t+offset);og.gain.exponentialRampToValueAtTime(0.075,t+offset+0.03);og.gain.exponentialRampToValueAtTime(0.0001,t+offset+duration);
+      osc.connect(og).connect(audio.destination);osc.start(t+offset);osc.stop(t+offset+duration);
+     }
+    };
+    bark();interval=setInterval(bark,1600);timeout=setTimeout(stopRing,ringSeconds*1000);
+    return audio.state==="running";
+   }catch(e){console.warn("SLB bark sound blocked",e);return false}
+  }
   const box=document.createElement("div");box.id="slb-buddy-alert";
   box.style.cssText="position:fixed!important;z-index:2147483647!important;right:24px!important;top:24px!important;width:310px!important;padding:22px!important;border:4px solid #7956e8!important;border-radius:22px!important;background:#fff9ed!important;color:#34236c!important;box-shadow:0 10px 40px #0005!important;font:700 20px system-ui!important;text-align:center!important";
   const title=document.createElement("div");title.textContent="🐶 Coco says: Time for a screen break!";box.append(title);
   const detail=document.createElement("p");detail.style.cssText="font:16px system-ui;margin:12px 0";detail.textContent="You reached your screen-time limit. Enjoy an offline adventure!";box.append(detail);
   const btn=document.createElement("button");btn.textContent="Got it!";btn.style.cssText="background:#7956e8;color:white;border:0;padding:10px 24px;border-radius:12px;cursor:pointer";btn.onclick=()=>{stopRing();box.remove()};box.append(btn);
   const stop=document.createElement("button");stop.textContent="🔕 Stop ringing";stop.style.cssText="display:block;margin:10px auto;background:#f3e4ff;color:#34236c;border:1px solid #7956e8;padding:10px 18px;border-radius:12px;cursor:pointer";stop.onclick=stopRing;box.append(stop);
-  const play=document.createElement("button");play.textContent="🔔 Play alarm";play.style.cssText="display:block;margin:8px auto;background:#7956e8;color:white;border:0;padding:10px 18px;border-radius:12px;cursor:pointer";play.onclick=()=>startRing();box.append(play);
+  const play=document.createElement("button");play.textContent="🐶 Play bark";play.style.cssText="display:block;margin:8px auto;background:#7956e8;color:white;border:0;padding:10px 18px;border-radius:12px;cursor:pointer";play.onclick=()=>startRing();box.append(play);
   document.body.append(box);startRing();
  },args:[ringSeconds]});return true;
 }
