@@ -1,7 +1,7 @@
 // Persist the previous sample: MV3 service workers can stop between alarms.
 const HOSTS={"youtube.com":"YouTube","instagram.com":"Instagram","tiktok.com":"TikTok"};
 const today=()=>new Date().toLocaleDateString("en-CA");
-const icon="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==";
+const icon=chrome.runtime.getURL("icon.png");
 async function sample(){
  const now=Date.now(),day=today();
  const d=await chrome.storage.local.get(["day","usage","limit","alerted","sampleAt","sampleApp"]);
@@ -25,8 +25,7 @@ async function sample(){
  const total=Object.values(usage).reduce((a,b)=>a+b,0);
  const limit=Math.max(1,Number(d.limit)||30);
  if(total>=limit*60000&&!alerted){
-  alerted=true;
-  try{await chrome.notifications.create("screen-break-"+Date.now(),{type:"basic",iconUrl:icon,title:"Time for a screen break!",message:"Coco says: Enjoy a fun offline adventure!",priority:2})}catch(e){console.warn("Notification failed:",e)}
+  try{await chrome.notifications.create("screen-break-"+Date.now(),{type:"basic",iconUrl:icon,title:"Time for a screen break!",message:"Coco says: Enjoy a fun offline adventure!",priority:2}); alerted=true;}catch(e){console.warn("Notification failed:",e)}
  }
  await chrome.storage.local.set({day,usage,alerted,sampleAt:now,sampleApp:app});
 }
