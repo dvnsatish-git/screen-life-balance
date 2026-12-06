@@ -1,1 +1,39 @@
-const HOSTS={"youtube.com":"YouTube","instagram.com":"Instagram","tiktok.com":"TikTok"};const DEFAULT_LIMIT=30;let last=Date.now(),active=null;const day=()=>new Date().toLocaleDateString("en-CA");async function tick(){const now=Date.now(),elapsed=Math.max(0,Math.min(60000,now-last));last=now;const data=await chrome.storage.local.get(["day","usage","limit","alerted"]);let usage=data.day===day()?(data.usage||{}):{},alerted=data.day===day()?(data.alerted||false):false;let app=null;try{const w=await chrome.windows.getLastFocused();if(w.focused){const idle=await chrome.idle.queryState(60);if(idle==="active"){const tabs=await chrome.tabs.query({active:true,windowId:w.id});const host=new URL(tabs[0]?.url||"").hostname.replace(/^www\./,"");app=Object.entries(HOSTS).find(([h])=>host===h||host.endsWith("."+h))?.[1]||null}}}catch(e){}if(active&&app===active&&elapsed>0){usage[active]=(usage[active]||0)+elapsed}active=app;const total=Object.values(usage).reduce((a,b)=>a+b,0);const limit=Math.max(1,Number(data.limit)||DEFAULT_LIMIT);if(total>=limit*60000&&!alerted){alerted=true;await chrome.notifications.create("break-"+Date.now(),{type:"basic",iconUrl:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==",title:"🔔 Time for a screen break!",message:"Coco says: You've reached your screen-time goal. Enjoy some offline fun!",priority:2})}await chrome.storage.local.set({day:day(),usage,alerted})}chrome.alarms.create("track",{periodInMinutes:0.5});chrome.alarms.onAlarm.addListener(a=>{if(a.name==="track")tick()});chrome.tabs.onActivated.addListener(()=>{active=null;last=Date.now();tick()});chrome.windows.onFocusChanged.addListener(()=>{active=null;last=Date.now();tick()});chrome.runtime.onStartup.addListener(()=>{last=Date.now();tick()});tick();
+// Persist the previous sample: MV3 service workers can stop between alarms.
+const HOSTS={"youtube.com":"YouTube","instagram.com":"Instagram","tiktok.com":"TikTok"};
+const today=()=>new Date().toLocaleDateString("en-CA");
+const icon="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==";
+async function sample(){
+ const now=Date.now(),day=today();
+ const d=await chrome.storage.local.get(["day","usage","limit","alerted","sampleAt","sampleApp"]);
+ let usage=d.day===day?(d.usage||{}):{};
+ let alerted=d.day===day?!!d.alerted:false;
+ let app=null;
+ try{
+  const wins=await chrome.windows.getAll({populate:true});
+  const focused=wins.find(w=>w.focused&&w.type==="normal");
+  if(focused && await chrome.idle.queryState(60)==="active"){
+   const tab=focused.tabs?.find(t=>t.active);
+   const host=new URL(tab?.url||"").hostname.replace(/^www\./,"");
+   app=Object.entries(HOSTS).find(([domain])=>host===domain||host.endsWith("."+domain))?.[1]||null;
+  }
+ }catch(e){console.warn("Screen Life Balance sampling:",e)}
+ // Count only time during which the same supported site remained active.
+ if(d.day===day&&app&&d.sampleApp===app&&Number.isFinite(d.sampleAt)){
+  const elapsed=Math.max(0,Math.min(60000,now-d.sampleAt));
+  usage[app]=(usage[app]||0)+elapsed;
+ }
+ const total=Object.values(usage).reduce((a,b)=>a+b,0);
+ const limit=Math.max(1,Number(d.limit)||30);
+ if(total>=limit*60000&&!alerted){
+  alerted=true;
+  try{await chrome.notifications.create("screen-break-"+Date.now(),{type:"basic",iconUrl:icon,title:"Time for a screen break!",message:"Coco says: Enjoy a fun offline adventure!",priority:2})}catch(e){console.warn("Notification failed:",e)}
+ }
+ await chrome.storage.local.set({day,usage,alerted,sampleAt:now,sampleApp:app});
+}
+chrome.runtime.onInstalled.addListener(()=>{chrome.alarms.create("slb-track",{periodInMinutes:0.5});sample()});
+chrome.runtime.onStartup.addListener(()=>{chrome.alarms.create("slb-track",{periodInMinutes:0.5});sample()});
+chrome.alarms.onAlarm.addListener(a=>{if(a.name==="slb-track")sample()});
+chrome.tabs.onActivated.addListener(()=>sample());
+chrome.windows.onFocusChanged.addListener(()=>sample());
+chrome.alarms.create("slb-track",{periodInMinutes:0.5});
+sample();
