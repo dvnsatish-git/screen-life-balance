@@ -19,8 +19,8 @@ export const activities=[
 ["Relax",15,"Family","Winter","Make hot cocoa","Ask an adult to help."],
 ["Create",30,"Any","Any","Design a fusion creature","Combine two imaginary characters."]
 ];
-export function recommend({mood,time,group,season,likes={},community=[]}){
-const eligible=a=>a[1]<=time&&(a[2]==="Any"||a[2]===group)&&(a[3]==="Any"||a[3]===season);
+export function recommend({mood,time,group,season,likes={},community=[],weather=null}){
+const outdoor=new Set(["Play tag","Basketball practice","Gardening","Leaf adventure"]);const eligible=a=>(!weather?.indoor||!outdoor.has(a[4]))&&a[1]<=time&&(a[2]==="Any"||a[2]===group)&&(a[3]==="Any"||a[3]===season);
 const pool=activities.filter(eligible);
 const score=a=>(a[0]===mood?8:0)+(a[3]===season?3:0)+(likes[a[4]]||0);
 pool.sort((a,b)=>score(b)-score(a));
